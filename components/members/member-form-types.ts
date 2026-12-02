@@ -6,5 +6,6 @@ export type MemberFormErrors = {
   phone?: string;
   nationalId?: string;
   accountNo?: string;
+  clientId?: string;
   form?: string;
 };

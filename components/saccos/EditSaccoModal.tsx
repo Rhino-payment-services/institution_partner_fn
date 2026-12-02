@@ -87,7 +87,7 @@ export function EditSaccoModal({
             </div>
             <div>
               <label htmlFor="edit-sacco-org" className={ipc.formLabel}>
-                External org ID
+                NEXEN tenant code
               </label>
               <input
                 id="edit-sacco-org"
@@ -95,7 +95,11 @@ export function EditSaccoModal({
                 onChange={(e) => onExternalOrgIdChange(e.target.value.trimStart())}
                 className={`${ipc.input} mt-1.5`}
                 maxLength={100}
+                placeholder="e.g. Ruka"
               />
+              <p className="mt-1 text-xs text-slate-500">
+                Tenant slug (e.g. Ruka), not the numeric NEXEN data.id.
+              </p>
             </div>
             <div>
               <label htmlFor="edit-sacco-name" className={ipc.formLabel}>
