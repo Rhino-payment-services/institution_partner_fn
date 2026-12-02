@@ -436,16 +436,19 @@ export default function SaccosPage() {
                     </div>
                     <div>
                       <label htmlFor="external-org" className={ipc.formLabel}>
-                        External org ID
+                        NEXEN tenant code
                       </label>
                       <input
                         id="external-org"
                         value={externalOrgId}
                         onChange={(e) => setExternalOrgId(e.target.value)}
-                        placeholder="Link to your core banking or ERP reference"
+                        placeholder="e.g. Ruka (tenant code, not numeric data.id)"
                         className={`${ipc.input} mt-2`}
                         required
                       />
+                      <p className="mt-1 text-xs text-slate-500">
+                        Save the tenant slug (e.g. Ruka). Numeric org id is resolved when registering members.
+                      </p>
                     </div>
                     <div>
                       <label htmlFor="license-number" className={ipc.formLabel}>

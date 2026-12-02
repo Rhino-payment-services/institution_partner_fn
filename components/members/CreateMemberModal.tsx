@@ -258,7 +258,8 @@ export function CreateMemberModal({
               </div>
               <div>
                 <label htmlFor="member-client-id" className={ipc.formLabel}>
-                  Client ID (optional)
+                  NEXEN Client ID{" "}
+                  <span className="font-normal text-slate-500">(optional)</span>
                 </label>
                 <input
                   id="member-client-id"
@@ -266,6 +267,13 @@ export function CreateMemberModal({
                   onChange={(e) => onClientIdChange(e.target.value)}
                   className={`${ipc.input} mt-1.5`}
                 />
+                {formErrors.clientId ? (
+                  <p className="mt-1 text-sm text-red-600">{formErrors.clientId}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Leave blank — resolved automatically from NEXEN account verify.
+                  </p>
+                )}
               </div>
             </div>
           </div>
