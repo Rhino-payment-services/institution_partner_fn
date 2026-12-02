@@ -78,6 +78,8 @@ type CreateSaccoUserPayload = {
   clientId?: string;
   status?: string;
   acknowledgePhoneNameMismatch?: boolean;
+  skipPhoneNameValidation?: boolean;
+  issueTemporaryPin?: boolean;
 };
 
 type UpdateSaccoUserPayload = {
@@ -347,7 +349,37 @@ export async function updatePartnerStaff(
   return data;
 }
 
-export async function createSaccoUser(institutionId: string, payload: CreateSaccoUserPayload) {
+export type SaccoUserPinSmsStatus =
+  | "sent"
+  | "failed"
+  | "skipped-existing"
+  | "not-requested";
+
+export type CreateSaccoUserResponse = {
+  user?: Record<string, unknown>;
+  member?: Record<string, unknown>;
+  isNewUser?: boolean;
+  pinIssued?: boolean;
+  pinSmsStatus?: SaccoUserPinSmsStatus;
+  [key: string]: unknown;
+};
+
+function extractApiMessage(data: any): string {
+  if (typeof data?.message === "string" && data.message.trim()) return data.message;
+  if (Array.isArray(data?.message) && data.message.length) return data.message.join(", ");
+  const detail = data?.error ?? data?.errors;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (detail && typeof detail === "object") {
+    const first = Object.values(detail).flatMap((v) => (Array.isArray(v) ? v : [v])).find(Boolean);
+    if (first) return String(first);
+  }
+  return "";
+}
+
+export async function createSaccoUser(
+  institutionId: string,
+  payload: CreateSaccoUserPayload,
+): Promise<CreateSaccoUserResponse> {
   const response = await authFetch(
     `${API_CONFIG.baseUrl}/partner-institutions/${institutionId}/users`,
     {
@@ -362,18 +394,17 @@ export async function createSaccoUser(institutionId: string, payload: CreateSacc
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const err = new Error(
-      typeof data?.message === "string"
-        ? data.message
-        : Array.isArray(data?.message)
-          ? data.message.join(", ")
-          : "Failed to create user",
-    ) as Error & { code?: string; officialName?: string };
+    const message = extractApiMessage(data) || "Failed to create user";
+    const err = new Error(message) as Error & { code?: string; officialName?: string };
     if (data?.code) err.code = String(data.code);
     if (data?.officialName) err.officialName = String(data.officialName);
+    // Preserve provider detail for debugging in console logs.
+    if (data?.error || data?.errors) {
+      (err as any).detail = data.error ?? data.errors;
+    }
     throw err;
   }
-  return data;
+  return data as CreateSaccoUserResponse;
 }
 
 export async function getPartnerSacco(institutionId: string) {
@@ -615,7 +646,12 @@ export type SaccoMemberPhoneValidation = {
 
 export async function validateSaccoMemberPhone(
   institutionId: string,
-  payload: { firstName: string; lastName: string; phone: string },
+  payload: {
+    firstName: string;
+    lastName: string;
+    phone: string;
+    skipPhoneNameValidation?: boolean;
+  },
 ) {
   const response = await authFetch(
     `${API_CONFIG.baseUrl}/partner-institutions/${institutionId}/users/validate-phone`,
@@ -626,7 +662,7 @@ export async function validateSaccoMemberPhone(
     },
   );
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.message || "Failed to validate phone");
+  if (!response.ok) throw new Error(extractApiMessage(data) || "Failed to validate phone");
   return data as SaccoMemberPhoneValidation;
 }
 
@@ -638,13 +674,22 @@ export async function createSaccoUsersBulkSequential(
     index: number;
     success: boolean;
     error?: string;
+    isNewUser?: boolean;
+    pinIssued?: boolean;
+    pinSmsStatus?: SaccoUserPinSmsStatus;
   }> = [];
 
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i];
     try {
-      await createSaccoUser(institutionId, row);
-      results.push({ index: i + 1, success: true });
+      const created = await createSaccoUser(institutionId, row);
+      results.push({
+        index: i + 1,
+        success: true,
+        isNewUser: created.isNewUser,
+        pinIssued: created.pinIssued,
+        pinSmsStatus: created.pinSmsStatus,
+      });
     } catch (err) {
       const apiErr = err as Error;
       results.push({

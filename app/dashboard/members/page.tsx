@@ -73,6 +73,7 @@ type PreviewRow = {
   verifyError?: string;
   approvedMismatch?: boolean;
   registerError?: string;
+  pinSmsStatus?: "sent" | "failed" | "skipped-existing" | "not-requested";
 };
 
 type StaffItem = {
@@ -721,6 +722,7 @@ export default function MembersPage() {
             firstName: row.firstName,
             lastName: row.lastName,
             phone: row.phone,
+            skipPhoneNameValidation: true,
           });
           if (result.status === "OK") {
             nextRows[i] = {
@@ -774,7 +776,7 @@ export default function MembersPage() {
         { ok: 0, mismatch: 0, error: 0, registered: 0 },
       );
       setFeedback(
-        `Phone verification complete: ${summary.ok} OK, ${summary.mismatch} mismatch, ${summary.error} error${summary.registered ? `, ${summary.registered} already registered` : ""}.`,
+        `Phone verification complete: ${summary.ok} OK (phone exists, name accepted for bulk), ${summary.mismatch} mismatch, ${summary.error} error${summary.registered ? `, ${summary.registered} already registered` : ""}.`,
       );
     } finally {
       setIsBulkVerifying(false);
@@ -837,7 +839,9 @@ export default function MembersPage() {
         accountNo: row.accountNo,
         clientId: row.clientId,
         status: row.status,
-        acknowledgePhoneNameMismatch: row.verifyStatus === "mismatch" || undefined,
+        acknowledgePhoneNameMismatch: true,
+        skipPhoneNameValidation: true,
+        issueTemporaryPin: true,
       };
     });
 
@@ -854,6 +858,7 @@ export default function MembersPage() {
             ...nextRows[sourceIndex],
             verifyStatus: "registered",
             registerError: undefined,
+            pinSmsStatus: outcome.pinSmsStatus,
           };
         } else {
           nextRows[sourceIndex] = {
@@ -1467,8 +1472,8 @@ export default function MembersPage() {
         <article className={`${ipc.card} ${ipc.cardPad}`}>
           <h3 className="text-lg font-semibold tracking-tight text-slate-900">Bulk register SACCO customers by Excel</h3>
           <p className="mt-1 text-sm leading-relaxed text-slate-600">
-            Upload Excel, verify each phone against legal names (same as single registration), approve any
-            mismatches per row, then register. Required: firstName, lastName, phone, accountNo. NIN optional
+            Upload Excel, verify each phone exists (name mismatch is accepted for bulk), then register.
+            New members get a temporary PIN by SMS. Required: firstName, lastName, phone, accountNo. NIN optional
             (use N/A or nationalIdNotApplicable=yes).
           </p>
           <div className="mt-4 space-y-3">
@@ -1596,6 +1601,15 @@ export default function MembersPage() {
                             <td className={ipc.tdNum}>{index + 1}</td>
                             <td className={ipc.td}>
                               {`${row.firstName} ${row.lastName}`.trim() || "—"}
+                              {row.pinSmsStatus === "sent" ? (
+                                <p className="mt-0.5 text-xs text-emerald-700">PIN sent via SMS</p>
+                              ) : null}
+                              {row.pinSmsStatus === "failed" ? (
+                                <p className="mt-0.5 text-xs text-amber-700">PIN SMS failed — use Resend PIN</p>
+                              ) : null}
+                              {row.pinSmsStatus === "skipped-existing" ? (
+                                <p className="mt-0.5 text-xs text-slate-600">Existing user — PIN unchanged</p>
+                              ) : null}
                               {row.registerError ? (
                                 <p className="mt-0.5 text-xs text-red-600">{row.registerError}</p>
                               ) : null}
